@@ -526,9 +526,51 @@
   .to-top.on{opacity:1;pointer-events:auto;transform:none}
   .to-top:hover{border-color:var(--accent);color:var(--accent)}
   @media(max-width:760px){.to-top{right:14px;bottom:14px;width:42px;height:42px}}
+
+  /* start quiz */
+  .quiz-wrap{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:clamp(16px,4vw,48px) clamp(12px,3vw,24px);animation:quizFade .3s ease both}
+  .quiz-wrap[hidden]{display:none}
+  @keyframes quizFade{from{opacity:0}to{opacity:1}}
+  .quiz-card{position:relative;width:100%;max-width:620px;margin:auto;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(20px,3.4vw,34px);border:1px solid var(--line)}
+  .quiz-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+  .quiz-badge{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);padding:5px 12px;border-radius:999px}
+  .quiz-x{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+  .quiz-x:hover{color:var(--text);border-color:var(--accent);background:var(--accent-soft)}
+  .quiz-step{animation:quizIn .26s cubic-bezier(.2,.8,.2,1) both}
+  .quiz-step.out{animation:quizOut .16s ease both}
+  @keyframes quizIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes quizOut{to{opacity:0;transform:translateY(-8px)}}
+  .quiz-num{font-size:13px;color:var(--muted);margin:0 0 4px}
+  .quiz-q{font-size:clamp(20px,2.6vw,24px);margin:0 0 16px;letter-spacing:-.3px;display:block}
+  .quiz-step .opts{margin-top:4px}
+  .quiz-step .opt{display:block;width:100%}
+  .quiz-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;min-height:1px}
+  .quiz-link{border:none;background:none;color:var(--muted);font:inherit;font-size:14px;cursor:pointer;padding:6px 4px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--muted) 45%,transparent)}
+  .quiz-link:hover{color:var(--accent);text-decoration-color:var(--accent)}
+  .quiz-dots{display:flex;gap:6px}
+  .quiz-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:background .25s,transform .25s}
+  .quiz-dots i.on{background:var(--accent);transform:scale(1.15)}
+  .quiz-result{text-align:left}
+  .quiz-ico{width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+  .quiz-ico svg{width:26px;height:26px}
+  .quiz-result p{margin:0 0 18px}
+  .quiz-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .quiz-actions .btn{margin-top:0}
+  body.quiz-open{overflow:hidden}
+
 </style>
 </head>
 <body>
+
+<div id="quiz" class="quiz-wrap" hidden role="dialog" aria-modal="true" aria-label="С чего начать">
+  <div class="quiz-card">
+    <div class="quiz-top">
+      <span class="quiz-badge">Старт</span>
+      <button class="quiz-x" id="quizClose" type="button" aria-label="Закрыть опрос" title="Закрыть"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+    </div>
+    <div id="quizBody"></div>
+  </div>
+</div>
 <header>
   <div class="head">
     <a class="logo" href="#/">
@@ -1243,6 +1285,7 @@ const pages = {
         <p>Если ты совсем с нуля - открой "Основы сетей". Там простыми словами про IP, DNS и порты. Потом загляни в "Linux с нуля" и попробуй первые команды. А в "Лаборатории" есть чек-лист, чтобы собрать учебный стенд на одном компьютере.</p>
         <p>Сомневаешься, что тебе ближе? Пройди тест, он займёт минуту.</p>
         <a class="btn" href="#/test">Пройти тест ${I.arrow}</a>
+        <button class="btn secondary" type="button" data-quiz-open>Подобрать, с чего начать</button>
         <div class="tip"><b>Лайфхак.</b> Если пропал интернет, проверь по порядку: кабель и индикаторы на роутере, ping шлюза, ping 8.8.8.8, ping сайта. Так сразу видно, где обрыв.</div>
       </div>
     </div>`;
@@ -2528,6 +2571,116 @@ window.addEventListener("hashchange", () => {
   btn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
   onScroll();
 })();
+
+(function initQuiz(){
+  const wrap = document.getElementById("quiz");
+  const body = document.getElementById("quizBody");
+  if (!wrap || !body) return;
+  const QUIZ_Q = [
+    { q: "Насколько ты уже в теме?", o: [
+      ["Совсем с нуля", { net: 2, linux: 1, lab: 1, cheat: 1 }],
+      ["Что-то слышал, но путаюсь", { linux: 2, net: 1, lab: 1 }],
+      ["Уверенно пользуюсь Linux и сетями", { lab: 2, test: 1, safe: 1 }]
+    ]},
+    { q: "Что хочется сделать прямо сейчас?", o: [
+      ["Понять, как работает интернет: IP, DNS, порты", { net: 4 }],
+      ["Попробовать Linux и команды в терминале", { linux: 4 }],
+      ["Собрать свой стенд и потренироваться", { lab: 4 }],
+      ["Проверить знания и найти пробелы", { test: 4 }],
+      ["Разобраться в безопасности и защите", { safe: 4 }]
+    ]},
+    { q: "Сколько времени готов потратить?", o: [
+      ["Минутку, просто глянуть", { cheat: 3, test: 1 }],
+      ["Часок почитать", { net: 1, linux: 1, safe: 1 }],
+      ["Вечер на практику", { lab: 2 }]
+    ]}
+  ];
+  const QUIZ_R = {
+    net: { icon: "globe", title: "Основы сетей", href: "#/net", cta: "Открыть основы сетей",
+      text: "Лучше начать с базы: IP, маска, DNS, порты и протоколы. Там простыми словами, как всё работает, и команды для проверки." },
+    linux: { icon: "term", title: "Linux с нуля", href: "#/linux", cta: "Открыть Linux с нуля",
+      text: "Начни с Linux: первые команды, папки, права и SSH. Потом поставишь виртуалку по гайду и попробуешь всё руками." },
+    lab: { icon: "flask", title: "Домашняя лаборатория", href: "#/lab", cta: "Собрать стенд",
+      text: "Тебе подойдёт практика: чек-лист из 9 шагов, VirtualBox, Ubuntu Server, Wireshark и Packet Tracer." },
+    test: { icon: "compass", title: "Тест", href: "#/test", cta: "Пройти тест",
+      text: "Пройди тест из 10 вопросов: он покажет, где пробелы, и даст план, с какого раздела начать." },
+    safe: { icon: "shield", title: "Безопасность в сети", href: "#/safe", cta: "Открыть безопасность",
+      text: "Зайди в безопасность: пароли, фишинг, Wi-Fi, SSH и команды, которые лучше не повторять. В конце чек-лист защиты за пять минут." },
+    cheat: { icon: "book", title: "Шпаргалка команд", href: "#/cheat", cta: "Открыть шпаргалку",
+      text: "Времени мало - открой шпаргалку: сеть, файлы, права, SSH и Windows в коротких командах." }
+  };
+  const ORDER = ["net", "linux", "lab", "test", "safe", "cheat"];
+  let step = 0, scores = {};
+
+  function render() {
+    if (step >= QUIZ_Q.length) return renderResult();
+    const qd = QUIZ_Q[step];
+    const dots = QUIZ_Q.map((_, i) => `<i class="${i === step ? "on" : ""}"></i>`).join("");
+    body.innerHTML = `<div class="quiz-step">
+      <p class="quiz-num">Вопрос ${step + 1} из ${QUIZ_Q.length}</p>
+      <h2 class="quiz-q">${qd.q}</h2>
+      <div class="opts">${qd.o.map((o, i) => `<button class="opt" type="button" data-qi="${i}">${o[0]}</button>`).join("")}</div>
+      <div class="quiz-foot">
+        <span class="quiz-dots">${dots}</span>
+        ${step > 0 ? '<button class="quiz-link" type="button" data-qback>Назад</button>' : '<span></span>'}
+      </div>
+    </div>`;
+  }
+  function advance(fn) {
+    const el = body.querySelector(".quiz-step");
+    if (!el) return fn();
+    el.classList.add("out");
+    setTimeout(fn, 160);
+  }
+  function renderResult() {
+    let best = ORDER[0], top = -1;
+    ORDER.forEach(k => { const v = scores[k] || 0; if (v > top) { top = v; best = k; } });
+    const r = QUIZ_R[best];
+    const ic = (typeof I !== "undefined" && I[r.icon]) ? I[r.icon] : "";
+    body.innerHTML = `<div class="quiz-step quiz-result">
+      <div class="quiz-ico">${ic}</div>
+      <p class="quiz-num">Тебе сюда</p>
+      <h2 class="quiz-q">${r.title}</h2>
+      <p>${r.text}</p>
+      <div class="quiz-actions">
+        <a class="btn" href="${r.href}" data-quiz-go>${r.cta} ${typeof I !== "undefined" ? I.arrow : ""}</a>
+        <button class="btn secondary" type="button" data-qretry>Пройти заново</button>
+      </div>
+    </div>`;
+  }
+  function openQuiz(reset) {
+    if (reset) { step = 0; scores = {}; }
+    wrap.hidden = false;
+    document.body.classList.add("quiz-open");
+    render();
+  }
+  function closeQuiz() {
+    wrap.hidden = true;
+    document.body.classList.remove("quiz-open");
+    store.set("quizDone", true);
+  }
+  body.addEventListener("click", e => {
+    const opt = e.target.closest("[data-qi]");
+    if (opt) {
+      const qd = QUIZ_Q[step];
+      const sc = qd.o[+opt.dataset.qi][1];
+      Object.keys(sc).forEach(k => { scores[k] = (scores[k] || 0) + sc[k]; });
+      opt.classList.add("picked");
+      advance(() => { step++; render(); });
+      return;
+    }
+    if (e.target.closest("[data-qback]")) { advance(() => { step = Math.max(0, step - 1); render(); }); return; }
+    if (e.target.closest("[data-qretry]")) { advance(() => { step = 0; scores = {}; render(); }); return; }
+    if (e.target.closest("[data-quiz-go]")) { closeQuiz(); return; }
+  });
+  const x = document.getElementById("quizClose");
+  if (x) x.addEventListener("click", () => advance(closeQuiz));
+  document.addEventListener("click", e => {
+    if (e.target.closest("[data-quiz-open]")) { e.preventDefault(); openQuiz(true); }
+  });
+  if (!store.get("quizDone", false)) setTimeout(() => openQuiz(false), 250);
+})();
+
 route();
 setTimeout(movePill, 60);
 (function preloadPhotos() {
