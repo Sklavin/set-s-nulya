@@ -512,7 +512,7 @@
 
   header{-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border-bottom-color:color-mix(in srgb,var(--line) 60%,transparent)}
   .swipe-preview{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);overflow:hidden;pointer-events:none;will-change:transform;contain:paint}
-  .swipe-preview .swipe-inner{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,36px) clamp(14px,3.4vw,24px) 40px}
+  .swipe-preview .swipe-inner{max-width:1000px;margin:0 auto;padding:clamp(20px,4vw,36px) clamp(14px,3.4vw,24px) clamp(40px,6vw,64px)}
   .swipe-preview .page{animation:none !important;opacity:1 !important;transform:none !important}
   #app .page{will-change:transform}
 
@@ -1870,10 +1870,10 @@ function testStats() {
   return { ok, total, by };
 }
 
-function renderTest() {
-  const app = document.getElementById("app");
+function testPageHTML() {
   const answered = answers.filter(a => a !== null).length;
-  app.innerHTML = `
+  const done = answers.every(a => a !== null);
+  return `
     <div class="page">
       <h1>Тест: сети, Linux и безопасность</h1>
       <p class="lead">${TEST_LEN} вопросов: семь про сети, Linux и безопасность, три - про тебя. После каждого ответа покажу пояснение, а в конце - разбор по темам, план и с какого раздела начать. Ответы сохраняются.</p>
@@ -1898,10 +1898,15 @@ function renderTest() {
           </div>`;
         }).join("")}
         <p class="hint" id="testhint">${answered === TEST_LEN ? "" : `Осталось ответить: ${TEST_LEN - answered}`}</p>
-        <div id="testresult"></div>
+        <div id="testresult">${done ? testResultHTML() : ""}</div>
       </div>
       ${back()}
     </div>`;
+}
+
+function renderTest() {
+  const app = document.getElementById("app");
+  app.innerHTML = testPageHTML();
   app.querySelectorAll(".opt").forEach(btn => {
     btn.addEventListener("click", () => {
       const qi = +btn.dataset.q, oi = +btn.dataset.o;
@@ -1929,10 +1934,7 @@ function renderTest() {
   updateResult();
 }
 
-function updateResult() {
-  const box = document.getElementById("testresult");
-  if (!box) return;
-  if (answers.some(a => a === null)) { box.innerHTML = ""; return; }
+function testResultHTML() {
   const stats = testStats();
   const score = stats.ok;
   const max = stats.total;
@@ -2028,7 +2030,7 @@ function updateResult() {
     ? `<p class="hint" style="margin:10px 0 0">Времени мало - это нормально. Делай по 20 минут в день: короткие шаги работают лучше, чем марафон раз в месяц.</p>`
     : "";
 
-  box.innerHTML = `
+  return `
     <div class="result">
       <b class="title">${title}</b>
       <p style="margin-bottom:4px">${text}</p>
@@ -2043,6 +2045,13 @@ function updateResult() {
       <a class="btn" href="${link}">${label} ${I.arrow}</a>
       <button class="btn secondary" id="testreset" style="margin-left:8px">Пройти заново</button>
     </div>`;
+}
+
+function updateResult() {
+  const box = document.getElementById("testresult");
+  if (!box) return;
+  if (answers.some(a => a === null)) { box.innerHTML = ""; return; }
+  box.innerHTML = testResultHTML();
   const reset = document.getElementById("testreset");
   if (reset) reset.addEventListener("click", () => {
     if (reset.dataset.busy) return;
@@ -2342,22 +2351,25 @@ let lastKey = null;
 let swipeGuard = false, swipedAt = 0, swipeSkipAnim = false, swipeHashGuard = false;
 let lastTestHTML = "";
 function neighborHTML(hash) {
-  if (hash === "#/") return pages.home();
-  const key = hash.replace("#/", "");
-  if (key === "test") return lastTestHTML || `<div class="page"><h1>Тест</h1></div>`;
-  const fn = pages[key];
-  if (!fn) return pages.notfound();
-  let html = fn();
+  const key = hash === "#/" ? "home" : hash.replace("#/", "");
+  let html;
+  if (hash === "#/") html = pages.home();
+  else if (key === "test") html = testPageHTML();
+  else {
+    const fn = pages[key];
+    if (!fn) return pages.notfound();
+    html = fn();
+  }
+  const tmp = document.createElement("div");
+  tmp.innerHTML = html;
   if (key === "sources") {
-    html = html.replace('<ul class="sources" id="srclist"></ul>', '<ul class="sources">' + SOURCES.map(([t,u,d]) => `<li><b>${t}</b><span class="hint">${d}</span><a href="${u}" target="_blank" rel="noopener">${u}</a></li>`).join("") + '</ul>');
+    const list = tmp.querySelector("#srclist");
+    if (list) list.innerHTML = SOURCES.map(([t,u,d]) => `<li><b>${t}</b><span class="hint">${d}</span><a href="${u}" target="_blank" rel="noopener">${u}</a></li>`).join("");
   }
-  if (["net", "linux", "lab", "cheat", "safe"].includes(key)) {
-    const tmp = document.createElement("div");
-    tmp.innerHTML = html;
-    makeAccordions(tmp);
-    html = tmp.innerHTML;
-  }
-  return html;
+  if (["net", "linux", "lab", "cheat", "safe"].includes(key)) makeAccordions(tmp);
+  bindAccordions(tmp);
+  bindCopy(tmp);
+  return tmp.innerHTML;
 }
 (function () {
   const app = document.getElementById("app");
